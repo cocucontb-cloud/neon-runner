@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON RUNNER</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b1020;color:#eef6ff;font-family:Arial,sans-serif;display:flex;justify-content:center;align-items:center;padding:18px}
+main{width:min(900px,100%)}h1{text-align:center;color:#55eaff;margin:0 0 8px;letter-spacing:3px}.info{text-align:center;color:#aab8d0;margin-bottom:14px}
+.panel{background:#121d34;border:1px solid #29415e;border-radius:14px;padding:12px;box-shadow:0 12px 40px #0007}
+canvas{display:block;width:100%;height:auto;background:#080f20;border-radius:8px}
+.stats{display:flex;justify-content:space-between;gap:10px;margin:12px 2px;font-weight:bold;color:#55eaff}
+button{border:0;border-radius:8px;background:#1a5268;color:white;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer}
+.actions{text-align:center;margin-top:12px}.help{text-align:center;color:#aab8d0;font-size:13px;margin-top:12px;line-height:1.6}
+#message{color:#ff77b7;text-align:center;min-height:22px;font-weight:bold;margin-top:8px}
+.mobile{display:none;margin-top:12px;text-align:center}.mobile button{margin:3px;width:54px}
+@media(max-width:600px){.mobile{display:block}.stats{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>NEON RUNNER</h1>
+<div class="info">Собери 15 кристаллов и избегай препятствий</div>
+<div class="panel">
+  <div class="stats"><span id="score">Кристаллы: 0 / 15</span><span id="lives">Жизни: 3</span></div>
+  <canvas id="game" width="800" height="450"></canvas>
+  <div id="message">Нажми «Начать игру»</div>
+  <div class="actions"><button id="start">Начать игру</button></div>
+  <div class="mobile">
+    <div><button data-key="up">▲</button></div>
+    <div><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+  </div>
+</div>
+<div class="help">Управление: стрелки или WASD. Собирай голубые кристаллы.<br>Розовые препятствия отнимают жизнь. Фиолетовый бонус добавляет жизнь.</div>
+</main>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives');
+const message=document.getElementById('message'),startBtn=document.getElementById('start');
+const keys={};let player,items,score,lives,running,frame,invincible;
+function reset(){
+  player={x:400,y:370,r:15};items=[];score=0;lives=3;frame=0;invincible=0;running=true;
+  message.textContent='';startBtn.textContent='Начать заново';updateStats();requestAnimationFrame(loop);
+}
+function updateStats(){scoreEl.textContent=`Кристаллы: ${score} / 15`;livesEl.textContent=`Жизни: ${lives}`;}
+function addItem(){
+  const n=Math.random(),type=n<.62?'crystal':n<.94?'hazard':'bonus';
+  items.push({x:25+Math.random()*750,y:-20,r:type==='hazard'?15:10,type,speed:2+Math.min(score*.08,2)});
+}
+function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.shadowBlur=14;ctx.shadowColor=color;ctx.fill();ctx.shadowBlur=0;}
+function draw(){
+  ctx.fillStyle='#080f20';ctx.fillRect(0,0,800,450);
+  ctx.strokeStyle='#172c45';ctx.lineWidth=1;
+  for(let x=0;x<800;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,450);ctx.stroke();}
+  for(let y=0;y<450;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(800,y);ctx.stroke();}
+  items.forEach(o=>circle(o.x,o.y,o.r,o.type==='crystal'?'#55eaff':o.type==='hazard'?'#ff4d9d':'#b68cff'));
+  ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#55eaff';ctx.strokeStyle='#eaffff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(16,15);ctx.lineTo(0,9);ctx.lineTo(-16,15);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+}
+function loop(){
+  if(!running)return;frame++;
+  if(keys.ArrowLeft||keys.a||keys.left)player.x-=4;
+  if(keys.ArrowRight||keys.d||keys.right)player.x+=4;
+  if(keys.ArrowUp||keys.w||keys.up)player.y-=4;
+  if(keys.ArrowDown||keys.s||keys.down)player.y+=4;
+  player.x=Math.max(18,Math.min(782,player.x));player.y=Math.max(30,Math.min(430,player.y));
+  if(frame%48===0)addItem();
+  items.forEach(o=>o.y+=o.speed);
+  items=items.filter(o=>{
+    if(Math.hypot(o.x-player.x,o.y-player.y)<o.r+13){
+      if(o.type==='crystal'){score++;if(score>=15){finish(true);return false;}}
+      else if(o.type==='hazard'&&invincible<=0){lives--;invincible=70;if(lives<=0){finish(false);return false;}}
+      else if(o.type==='bonus')lives=Math.min(3,lives+1);
+      updateStats();return false;
+    }
+    return o.y<470;
+  });
+  if(invincible>0)invincible--;
+  draw();requestAnimationFrame(loop);
+}
+function finish(win){running=false;message.textContent=win?'Победа! Ты собрал 15 кристаллов!':'Игра окончена. Попробуй ещё раз!';startBtn.textContent='Играть снова';}
+startBtn.addEventListener('click',reset);
+document.addEventListener('keydown',e=>{keys[e.key]=true;keys[e.key.toLowerCase()]=true;});
+document.addEventListener('keyup',e=>{keys[e.key]=false;keys[e.key.toLowerCase()]=false;});
+document.querySelectorAll('.mobile button').forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
+draw();
+</script>
+</body>
+</html>
